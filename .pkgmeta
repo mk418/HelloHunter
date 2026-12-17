@@ -1,0 +1,15 @@
+package-as: HelloHunter
+
+ignore:
+    - .gitignore
+    - .pkgmeta
+    - .github
+    - DESIGN.md
+    - README.md
+    - Tests
+
+enable-nolib-creation: yes
+
+manual-changelog:
+    filename: CHANGELOG.md
+    markup-type: markdown

@@ -1,0 +1,200 @@
+local state = {
+    talents = { 0, 0, 0 }, known = {}, mana = 100, health = 100, targetHealth = 100,
+    buffs = {}, debuffs = {}, petBuffs = {}, inCombat = false, grouped = false,
+    ranks = {}, now = 100, cooldowns = {}, usable = {}, range = {}, autoShooting = false,
+    pet = false, petDead = false, petHealth = 100, happiness = 3,
+    rangedItem = 1, rangedSubclass = 2, ammo = 1000, rangedSpeed = 3,
+}
+
+Enum = { PowerType = { Mana = 0 } }
+C_Spell = {}; C_UnitAuras = {}
+local spellIDs, spellNames, spellRanks, nextID = {}, {}, {}, 1000
+local function auraEntries(unit)
+    if unit == "player" then return state.buffs elseif unit == "pet" then return state.petBuffs end
+    return state.debuffs
+end
+function C_UnitAuras.GetAuraDataByIndex(unit, index) return auraEntries(unit)[index] end
+function GetSpellInfo(query)
+    local name, rank = query:match("^(.-)%((Rank %d+)%)$"); name, rank = name or query, rank or state.ranks[name or query]
+    if not state.known[name] then return nil end
+    local key = rank and (name .. "(" .. rank .. ")") or name
+    if not spellIDs[key] then nextID = nextID + 1; spellIDs[key], spellNames[nextID] = nextID, name end
+    spellRanks[spellIDs[key]] = rank
+    return name, nil, "icon-" .. name, nil, nil, nil, spellIDs[key]
+end
+function GetSpellSubtext(id) return spellRanks[id] end
+function GetSpellPowerCost(id)
+    if spellNames[id] == "Auto Shot" then return {} end
+    return { { type = 0, cost = 20 } }
+end
+function GetSpellCooldown(name) local remaining = state.cooldowns[name]; if remaining then return state.now, remaining end; return 0, 0 end
+function IsUsableSpell(name) return state.usable[name] ~= false end
+function IsSpellInRange(name) return state.range[name] end
+function IsAutoRepeatSpell() return state.autoShooting end
+function GetTalentTabInfo(index) return "Tree", nil, state.talents[index] end
+function UnitPower() return state.mana end
+function UnitPowerMax() return 100 end
+function UnitExists(unit) if unit == "pet" then return state.pet end; return unit == "target" end
+function UnitIsDead(unit) if unit == "pet" then return state.petDead end; return false end
+function UnitCanAttack() return true end
+function UnitHealth(unit)
+    if unit == "player" then return state.health elseif unit == "pet" then return state.petHealth end
+    return state.targetHealth
+end
+function UnitHealthMax() return 100 end
+function UnitAffectingCombat() return state.inCombat end
+function InCombatLockdown() return state.inCombat end
+function IsInGroup() return state.grouped end
+function GetPetHappiness() return state.happiness end
+function GetInventoryItemID(_, slot) if slot == 18 then return state.rangedItem end end
+function GetInventoryItemCount(_, slot) if slot == 0 then return state.ammo end; return 0 end
+function GetItemInfoInstant(id) return id, nil, nil, nil, "item-icon-" .. id, 2, state.rangedSubclass end
+function UnitRangedDamage() return state.rangedSpeed end
+function GetTime() return state.now end
+function CreateFrame() return nil end
+function UnitBuff() end
+function UnitDebuff() end
+
+local ns = { eventHandlers = {} }
+function ns:On(event, handler)
+    self.eventHandlers[event] = self.eventHandlers[event] or {}; self.eventHandlers[event][#self.eventHandlers[event] + 1] = handler
+end
+local function fire(event, ...) for _, handler in ipairs(ns.eventHandlers[event] or {}) do handler(...) end end
+assert(loadfile("Abilities.lua"))("HelloHunter", ns)
+assert(loadfile("Macros.lua"))("HelloHunter", ns)
+HelloHunterCharDB = {}
+assert(loadfile("SpecIndicator.lua"))("HelloHunter", ns)
+assert(loadfile("Helper.lua"))("HelloHunter", ns)
+assert(loadfile("Mana.lua"))("HelloHunter", ns)
+assert(loadfile("AutoShot.lua"))("HelloHunter", ns)
+
+local function expect(value, message) if not value then error(message, 2) end end
+local function learn(...)
+    state.known = {}; for index = 1, select("#", ...) do state.known[select(index, ...)] = true end
+end
+local function aura(name, remaining)
+    return { name = name, duration = 30, expirationTime = state.now + (remaining or 30) }
+end
+local function contains(list, name)
+    for _, ability in ipairs(list) do if ability.name == name then return true end end
+end
+
+-- Spec detection
+state.talents = { 0, 0, 0 }; expect(ns.SpecIndicator:Detect() == "beastmastery", "zero talents should default Beast Mastery")
+state.talents = { 5, 25, 10 }; expect(ns.SpecIndicator:Detect() == "marksmanship", "highest talent tree should select Marksmanship")
+state.talents = { 5, 10, 25 }; expect(ns.SpecIndicator:Detect() == "survival", "highest talent tree should select Survival")
+expect(ns.SpecIndicator:Select("beastmastery") and ns.SpecIndicator:Next("beastmastery") == "marksmanship", "manual modes should persist and cycle")
+expect(ns.SpecIndicator:Next("survival") == "beastmastery", "mode cycle should wrap")
+
+-- Layouts
+for mode, rows in pairs(ns.Abilities.combatRows) do
+    local total = 0; for _, size in ipairs(rows) do total = total + size; expect(size <= 7, mode .. " rows fit seven columns") end
+    expect(total == #ns.Abilities:List(mode), mode .. " row sizes should cover its whole list")
+end
+learn("Auto Shot", "Hunter's Mark", "Serpent Sting", "Arcane Shot", "Multi-Shot", "Concussive Shot", "Aimed Shot",
+    "Rapid Fire", "Raptor Strike", "Mongoose Bite", "Wing Clip", "Volley")
+local known = function(ability) return state.known[ability.name] end
+local bm = ns.Abilities:CombatMap("beastmastery", known)
+local mm = ns.Abilities:CombatMap("marksmanship", known)
+expect(bm[1].name == "Auto Shot" and bm[2].name == "Hunter's Mark", "Auto Shot and Hunter's Mark lead every layout")
+expect(bm[7] == nil and bm[8].name == "Rapid Fire", "unlearned Bestial Wrath leaves a gap; row two starts with Rapid Fire")
+expect(mm[4].name == "Aimed Shot", "Marksmanship puts Aimed Shot before Arcane Shot")
+expect(contains(ns.Abilities:List("survival"), "Wyvern Sting") and contains(ns.Abilities:List("survival"), "Counterattack"),
+    "Survival talents stay on its page")
+local control = {}; for _, ability in ipairs(ns.Abilities.control) do control[#control + 1] = ability end
+expect(#control == 13, "control leaves the last slot for the racial")
+for _, name in ipairs({ "Find Herbs", "Track Beasts", "Track Humanoids" }) do
+    expect(not contains(ns.Abilities.utility, name), name .. " belongs to HelloTracker")
+end
+
+-- Macros
+expect(ns.Macros:For(ns.Abilities:List("survival")[1]) == "#showtooltip Auto Shot\n/cast !Auto Shot",
+    "Auto Shot never toggles itself off")
+expect(ns.Macros:For({ name = "Serpent Sting", rankOne = true }) ==
+    "#showtooltip Serpent Sting\n/cast [mod:ctrl] Serpent Sting(Rank 1); Serpent Sting", "Ctrl casts Rank 1")
+expect(ns.Macros:For({ name = "Freezing Trap" }) == "#showtooltip Freezing Trap\n/cast Freezing Trap", "plain cast")
+
+-- Ammo
+expect(ns.Abilities:UsesAmmo() and ns.Abilities:AmmoCount() == 1000, "bows and guns count ammo")
+state.rangedSubclass = 16; expect(not ns.Abilities:UsesAmmo(), "thrown weapons need no ammo")
+state.rangedSubclass, state.rangedItem = 2, nil; expect(not ns.Abilities:UsesAmmo(), "no ranged weapon, no ammo count")
+state.rangedItem = 1
+
+-- Suggestions: ranged priority
+learn("Auto Shot", "Hunter's Mark", "Serpent Sting", "Arcane Shot", "Multi-Shot", "Aimed Shot", "Raptor Strike",
+    "Mongoose Bite", "Counterattack", "Rapid Fire", "Bestial Wrath", "Aspect of the Hawk", "Aspect of the Monkey",
+    "Aspect of the Cheetah", "Mend Pet", "Feed Pet", "Revive Pet")
+state.range = { ["Auto Shot"] = 1, ["Raptor Strike"] = 0 }
+local result = ns.Helper:Compute("beastmastery")
+expect(result["Aspect of the Hawk"] and result["Hunter's Mark"] and result["Hunter's Mark"].optimal,
+    "missing aspect and Hunter's Mark come first")
+state.buffs = { aura("Aspect of the Hawk") }; state.debuffs = { aura("Hunter's Mark") }
+result = ns.Helper:Compute("beastmastery")
+expect(not result["Aspect of the Hawk"] and result["Serpent Sting"].optimal, "Serpent Sting follows the mark")
+state.debuffs = { aura("Hunter's Mark"), aura("Serpent Sting") }
+result = ns.Helper:Compute("marksmanship"); expect(result["Aimed Shot"] and result["Aimed Shot"].optimal, "Marksmanship opens with Aimed Shot")
+result = ns.Helper:Compute("beastmastery"); expect(result["Arcane Shot"] and result["Arcane Shot"].optimal, "other specs use Arcane Shot")
+state.cooldowns["Arcane Shot"] = 5
+result = ns.Helper:Compute("beastmastery"); expect(result["Auto Shot"] and result["Auto Shot"].optimal, "solo, nothing else: start Auto Shot")
+state.grouped = true; result = ns.Helper:Compute("beastmastery")
+expect(result["Multi-Shot"] and result["Multi-Shot"].optimal, "grouped: Multi-Shot")
+state.grouped, state.autoShooting = false, true; result = ns.Helper:Compute("beastmastery")
+expect(not result["Auto Shot"], "Auto Shot running: nothing to press")
+state.cooldowns, state.autoShooting = {}, false
+state.mana = 10; result = ns.Helper:Compute("beastmastery")
+expect(result["Auto Shot"] and not result["Arcane Shot"], "low mana saves mana for stings")
+state.mana = 100
+state.targetHealth = 15; state.debuffs = {}; result = ns.Helper:Compute("beastmastery")
+expect(not result["Hunter's Mark"] and not result["Serpent Sting"] and result["Arcane Shot"], "no mark or sting on a dying target")
+state.targetHealth = 100
+
+-- Suggestions: melee
+state.range = { ["Auto Shot"] = 0, ["Raptor Strike"] = 1 }; state.usable = { ["Mongoose Bite"] = false, Counterattack = false }
+result = ns.Helper:Compute("survival"); expect(result["Raptor Strike"] and result["Raptor Strike"].optimal, "melee: Raptor Strike")
+state.usable = {}; result = ns.Helper:Compute("survival")
+expect(result["Mongoose Bite"].optimal and result.Counterattack and result.Counterattack.soft, "dodge and parry procs win")
+expect(ns.Helper:RangeState() == "MELEE", "range state: melee")
+state.range = { ["Auto Shot"] = 0, ["Raptor Strike"] = 0 }; expect(ns.Helper:RangeState() == "OUT", "range state: dead zone or out")
+state.range = { ["Auto Shot"] = 1, ["Raptor Strike"] = 1 }
+
+-- Aspects in combat
+state.inCombat = true; state.buffs = { aura("Aspect of the Cheetah") }; state.range = { ["Auto Shot"] = 1 }
+result = ns.Helper:Compute("beastmastery")
+expect(result["Aspect of the Hawk"], "Cheetah in combat: switch to Hawk")
+expect(result["Rapid Fire"] and result["Rapid Fire"].soft, "Rapid Fire is a soft cooldown in combat")
+expect(not result["Bestial Wrath"], "no Bestial Wrath without a pet")
+
+-- Pet care
+state.buffs = { aura("Aspect of the Hawk") }; state.pet = true; state.petHealth = 30
+result = ns.Helper:Compute("beastmastery")
+expect(result["Mend Pet"] and result["Mend Pet"].hard and result["Bestial Wrath"], "low pet: Mend Pet; pet out: Bestial Wrath")
+state.petBuffs = { aura("Mend Pet") }; result = ns.Helper:Compute("beastmastery"); expect(not result["Mend Pet"], "no second Mend Pet")
+state.inCombat, state.petHealth, state.petBuffs, state.happiness = false, 100, {}, 1
+result = ns.Helper:Compute("beastmastery"); expect(result["Feed Pet"] and result["Feed Pet"].hard, "unhappy pet: feed it")
+state.happiness = 2; result = ns.Helper:Compute("beastmastery"); expect(result["Feed Pet"].soft, "content pet: soft reminder")
+state.petBuffs = { aura("Feed Pet Effect") }; result = ns.Helper:Compute("beastmastery"); expect(not result["Feed Pet"], "already eating")
+state.inCombat, state.petBuffs = true, {}; result = ns.Helper:Compute("beastmastery"); expect(not result["Feed Pet"], "no feeding in combat")
+expect(ns.Helper:PetHappiness() == 2, "happiness read for a living pet")
+state.petDead = true; result = ns.Helper:Compute("beastmastery")
+expect(result["Revive Pet"] and ns.Helper:PetHappiness() == nil, "dead pet: Revive Pet, no happiness")
+state.petDead, state.inCombat = false, false
+
+-- Auto Shot timer
+local AS = ns.AutoShot
+state.now = 200; fire("START_AUTOREPEAT_SPELL"); fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 75)
+local left = AS:Progress(); expect(left == 3, "timer starts at ranged speed")
+state.now = 201.5; left = AS:Progress(); expect(left == 1.5, "timer counts down")
+state.rangedSpeed = 2; fire("UNIT_RANGEDDAMAGE", "player")
+left = AS:Progress(); expect(math.abs(left - 1) < 1e-9, "haste keeps the elapsed fraction")
+fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 2973)
+expect(math.abs(AS:Progress() - 1) < 1e-9, "other spells don't reset the timer")
+fire("STOP_AUTOREPEAT_SPELL"); expect(AS.started, "stopping mid-shot lets the current shot finish")
+state.now = 203; fire("STOP_AUTOREPEAT_SPELL"); expect(not AS.started, "finished shot with Auto Shot off: timer gone")
+
+-- Five-second rule
+state.now = 300; ns.Mana.lastSpend = 0
+expect(ns.Mana:RecordSpell(select(7, GetSpellInfo("Arcane Shot"))), "mana shots start the five-second rule")
+expect(not ns.Mana:RecordSpell(select(7, GetSpellInfo("Auto Shot"))), "Auto Shot costs no mana")
+state.now = 302; expect(ns.Mana:RuleRemaining() == 3, "five-second rule countdown should track mana spend")
+
+print("HelloHunter logic tests passed")

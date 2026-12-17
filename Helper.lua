@@ -1,0 +1,135 @@
+local _, ns = ...
+ns.Helper = {}
+local H = ns.Helper
+local GetAuraDataByIndex = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
+local SpellInRange = IsSpellInRange or (C_Spell and C_Spell.IsSpellInRange)
+local MANA = Enum and Enum.PowerType and Enum.PowerType.Mana or 0
+
+local function aura(unit, filter, name)
+    if GetAuraDataByIndex then
+        for index = 1, 40 do
+            local data = GetAuraDataByIndex(unit, index, filter); if not data then break end
+            if not name or data.name == name then return data end
+        end
+        return nil
+    end
+    local getter = filter:find("HELPFUL") and UnitBuff or UnitDebuff
+    for index = 1, 40 do
+        local auraName, _, count, debuffType, duration, expiration = getter(unit, index, filter:find("PLAYER") and "PLAYER" or nil)
+        if not auraName then break end
+        if not name or auraName == name then
+            return { name = auraName, applications = count, dispelName = debuffType, duration = duration, expirationTime = expiration }
+        end
+    end
+end
+local function remaining(data)
+    if not data then return 0 end
+    if not data.expirationTime or data.expirationTime == 0 then return math.huge end
+    return math.max(0, data.expirationTime - GetTime())
+end
+local function hostileTarget()
+    return UnitExists("target") and not UnitIsDead("target") and UnitCanAttack("player", "target")
+end
+local function percent(unit, power)
+    local maximum = power and UnitPowerMax(unit, power) or UnitHealthMax(unit)
+    local current = power and UnitPower(unit, power) or UnitHealth(unit)
+    return maximum and maximum > 0 and current / maximum * 100 or 100
+end
+local function offCooldown(name)
+    local start, duration = GetSpellCooldown(name)
+    return not start or not duration or duration <= 1.5 or start + duration <= GetTime()
+end
+local function affordable(name)
+    local spellID = select(7, GetSpellInfo(name)); if not spellID or not GetSpellPowerCost then return true end
+    for _, cost in ipairs(GetSpellPowerCost(spellID) or {}) do
+        if (cost.cost or 0) > UnitPower("player", cost.type) then return false end
+    end
+    return true
+end
+local function inRange(name)
+    if not SpellInRange or not GetSpellInfo(name) or not hostileTarget() then return nil end
+    local value = SpellInRange(name, "target")
+    if value == true then return 1 elseif value == false then return 0 end
+    return value
+end
+local function ready(name) return GetSpellInfo(name) and offCooldown(name) and affordable(name) end
+
+function H:Buff(name, unit) return aura(unit or "player", "HELPFUL", name) end
+function H:Debuff(name, anySource)
+    return hostileTarget() and aura("target", anySource and "HARMFUL" or "HARMFUL|PLAYER", name) or nil
+end
+function H:DebuffRemaining(name) return remaining(self:Debuff(name)) end
+function H:PrimarySpell() return "Auto Shot" end
+
+function H:ActiveAspect()
+    for _, name in ipairs(ns.Abilities.aspects) do if self:Buff(name) then return name end end
+end
+
+-- MELEE inside Raptor Strike range, RANGE inside Auto Shot range, OUT otherwise
+-- (which includes the dead zone between the two).
+function H:RangeState()
+    if not hostileTarget() then return nil end
+    if inRange("Raptor Strike") == 1 then return "MELEE" end
+    if inRange("Auto Shot") == 1 then return "RANGE" end
+    return "OUT"
+end
+
+-- 1 unhappy, 2 content, 3 happy; nil without a living pet.
+function H:PetHappiness()
+    if not UnitExists("pet") or UnitIsDead("pet") or not GetPetHappiness then return nil end
+    return (GetPetHappiness())
+end
+
+function H:Compute(mode)
+    local result = {}
+    local manaPercent = percent("player", MANA)
+    local targetPercent = hostileTarget() and percent("target") or 100
+    local inCombat = UnitAffectingCombat and UnitAffectingCombat("player") or InCombatLockdown()
+    local hasPet, petDead = UnitExists("pet"), UnitExists("pet") and UnitIsDead("pet")
+
+    -- Pet care.
+    if petDead and GetSpellInfo("Revive Pet") then result["Revive Pet"] = { hard = true, independent = true } end
+    if hasPet and not petDead then
+        if percent("pet") <= 40 and not self:Buff("Mend Pet", "pet") and ready("Mend Pet") then
+            result["Mend Pet"] = { hard = true, independent = true }
+        end
+        local happiness = self:PetHappiness()
+        if not inCombat and happiness and happiness < 3 and GetSpellInfo("Feed Pet") and not self:Buff("Feed Pet Effect", "pet") then
+            result["Feed Pet"] = happiness == 1 and { hard = true, independent = true } or { soft = true, independent = true }
+        end
+    end
+
+    -- Aspect: fight in Hawk (or Monkey before Hawk is learned). Cheetah and Pack daze in combat.
+    local aspect = self:ActiveAspect()
+    if hostileTarget() and (not aspect or (inCombat and (aspect == "Aspect of the Cheetah" or aspect == "Aspect of the Pack"))) then
+        local fight = GetSpellInfo("Aspect of the Hawk") and "Aspect of the Hawk"
+            or (GetSpellInfo("Aspect of the Monkey") and "Aspect of the Monkey")
+        if fight then result[fight] = { hard = true } end
+    end
+    if not hostileTarget() then return result end
+
+    local best
+    if self:RangeState() == "MELEE" then
+        if GetSpellInfo("Mongoose Bite") and IsUsableSpell("Mongoose Bite") and offCooldown("Mongoose Bite") then best = "Mongoose Bite"
+        elseif ready("Raptor Strike") then best = "Raptor Strike" end
+        if GetSpellInfo("Counterattack") and IsUsableSpell("Counterattack") and offCooldown("Counterattack") then
+            result.Counterattack = { soft = true, independent = true }
+        end
+    else
+        local autoShooting = IsAutoRepeatSpell and IsAutoRepeatSpell("Auto Shot")
+        if GetSpellInfo("Hunter's Mark") and not self:Debuff("Hunter's Mark", true) and targetPercent > 30 then best = "Hunter's Mark"
+        elseif GetSpellInfo("Serpent Sting") and self:DebuffRemaining("Serpent Sting") <= 2 and targetPercent > 20 then best = "Serpent Sting"
+        elseif manaPercent > 20 and mode == "marksmanship" and ready("Aimed Shot") then best = "Aimed Shot"
+        elseif manaPercent > 20 and ready("Arcane Shot") then best = "Arcane Shot"
+        -- Multi-Shot pulls whatever stands next to the target; only suggested in a group.
+        elseif manaPercent > 20 and IsInGroup() and ready("Multi-Shot") then best = "Multi-Shot"
+        elseif not autoShooting then best = "Auto Shot" end
+    end
+    if best and ready(best) then result[best] = { hard = true, optimal = true } end
+
+    if inCombat then
+        if ready("Rapid Fire") then result["Rapid Fire"] = { soft = true, independent = true } end
+        if hasPet and not petDead and ready("Bestial Wrath") then result["Bestial Wrath"] = { soft = true, independent = true } end
+    end
+    return result
+end

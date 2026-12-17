@@ -1,0 +1,21 @@
+## Interface: 11509
+## Title: HelloHunter
+## Notes: Lean, opinionated ability manager for Hunter
+## Author: Drikk
+## Version: 0.1.0
+## SavedVariables: HelloHunterDB
+## SavedVariablesPerCharacter: HelloHunterCharDB
+## IconTexture: Interface\Icons\INV_Weapon_Bow_07
+## Category: Combat
+
+Core.lua
+Config.lua
+Abilities.lua
+Macros.lua
+SpecIndicator.lua
+Helper.lua
+Mana.lua
+AutoShot.lua
+CastBar.lua
+ActionBar.lua
+Keybinds.lua
