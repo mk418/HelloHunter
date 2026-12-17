@@ -5,7 +5,7 @@
 ## Version: 0.1.0
 ## SavedVariables: HelloHunterDB
 ## SavedVariablesPerCharacter: HelloHunterCharDB
-## IconTexture: Interface\Icons\INV_Weapon_Bow_07
+## IconTexture: Interface\AddOns\HelloHunter\Icon.png
 ## Category: Combat
 
 Core.lua

@@ -7,6 +7,10 @@ ignore:
     - DESIGN.md
     - README.md
     - Tests
+    # Project image for CurseForge, not something the client needs to download.
+    # Icon.png is deliberately not listed here: the TOC's IconTexture points at
+    # it, so it has to ship.
+    - HelloHunter.png
 
 enable-nolib-creation: yes
 
