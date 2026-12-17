@@ -62,6 +62,10 @@ local function createButton(parent, suffix)
     local soft = button:CreateTexture(nil, "OVERLAY"); soft:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
     soft:SetBlendMode("ADD"); soft:SetVertexColor(0.55, 0.35, 1); soft:SetSize(BUTTON * 1.8, BUTTON * 1.8); soft:SetPoint("CENTER"); soft:Hide()
     button.soft = soft
+    -- Same green border the pet row uses for its active action.
+    local active = button:CreateTexture(nil, "OVERLAY"); active:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+    active:SetBlendMode("ADD"); active:SetVertexColor(0.2, 1, 0.35); active:SetSize(BUTTON * 1.75, BUTTON * 1.75)
+    active:SetPoint("CENTER"); active:Hide(); button.active = active
     button:SetScript("OnEnter", function(self)
         hoveredButton = self; self.tooltipSignature = nil; showButtonTooltip(self, true)
     end)
@@ -415,6 +419,7 @@ end
 local function updateButton(button, result)
     local ability = button.currentAbility; if not ability then return end
     setHardGlow(button, result and result.hard or false); button.soft:SetShown(result and result.soft or false)
+    button.active:SetShown(ability.rule == "aspect" and ns.Helper:Buff(ability.name) and true or false)
     local spellName = activeSpell(ability) or ability.name
     if ability.ammo and ns.Abilities:UsesAmmo() then
         local ammo = ns.Abilities:AmmoCount()

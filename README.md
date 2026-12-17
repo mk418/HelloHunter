@@ -6,7 +6,7 @@ HelloHunter is a lean, opinionated Hunter ability manager for World of Warcraft 
 
 - Beast Mastery, Marksmanship, and Survival layouts, selected automatically from talent points or manually from the header toggle.
 - Two-row combat and control panels that compact around unlearned spells and talents.
-- Attached utility panel for aspects, pet care, Trueshot Aura, and Eagle Eye. Tracking is left to HelloTracker.
+- Attached utility panel for aspects (the active one gets a green border), pet care, Trueshot Aura, and Eagle Eye. Tracking is left to HelloTracker.
 - Integrated ten-slot pet action row with cooldown, active-action, autocast, and binding indicators, and a happiness strip underneath it.
 - Auto Shot timer in the header. It turns red for the last half second, when moving delays the shot.
 - Ammo counts on every shot button, red under 200. Thrown weapons show no count.
