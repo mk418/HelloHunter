@@ -10,40 +10,24 @@ local function spell(name, options)
     options = options or {}; options.name = name; return options
 end
 
--- Row one is the ranged rotation; row two is cooldowns, melee and area damage. Learned spells pack left per row.
+-- One layout for every talent build: unlearned talents drop out and the rest pack left.
+-- Row one is the ranged rotation. Cooldowns, melee, crowd control and area damage fill
+-- row two and only spill into a third row when a build has more than fourteen spells.
 A.combat = {
-    beastmastery = {
-        spell("Auto Shot", { special = "autoshot", ammo = true }), spell("Hunter's Mark", { rule = "mark" }),
-        spell("Serpent Sting", { rule = "sting", rankOne = true, ammo = true }),
-        spell("Arcane Shot", { rule = "arcane", rankOne = true, ammo = true }),
-        spell("Multi-Shot", { rule = "multi", rankOne = true, ammo = true }),
-        spell("Concussive Shot", { ammo = true }), spell("Bestial Wrath", { talentOnly = true, rule = "cooldown" }),
-        spell("Rapid Fire", { rule = "cooldown" }), spell("Intimidation", { talentOnly = true }),
-        spell("Raptor Strike", { rule = "melee", rankOne = true }), spell("Mongoose Bite", { rule = "melee" }),
-        spell("Wing Clip", { rankOne = true }), spell("Volley", { ammo = true }),
-    },
-    marksmanship = {
-        spell("Auto Shot", { special = "autoshot", ammo = true }), spell("Hunter's Mark", { rule = "mark" }),
-        spell("Serpent Sting", { rule = "sting", rankOne = true, ammo = true }),
-        spell("Aimed Shot", { talentOnly = true, rule = "aimed", ammo = true }),
-        spell("Arcane Shot", { rule = "arcane", rankOne = true, ammo = true }),
-        spell("Multi-Shot", { rule = "multi", rankOne = true, ammo = true }), spell("Rapid Fire", { rule = "cooldown" }),
-        spell("Concussive Shot", { ammo = true }), spell("Scatter Shot", { talentOnly = true, ammo = true }),
-        spell("Raptor Strike", { rule = "melee", rankOne = true }), spell("Mongoose Bite", { rule = "melee" }),
-        spell("Wing Clip", { rankOne = true }), spell("Volley", { ammo = true }),
-    },
-    survival = {
-        spell("Auto Shot", { special = "autoshot", ammo = true }), spell("Hunter's Mark", { rule = "mark" }),
-        spell("Serpent Sting", { rule = "sting", rankOne = true, ammo = true }),
-        spell("Arcane Shot", { rule = "arcane", rankOne = true, ammo = true }),
-        spell("Multi-Shot", { rule = "multi", rankOne = true, ammo = true }),
-        spell("Wyvern Sting", { talentOnly = true }), spell("Rapid Fire", { rule = "cooldown" }),
-        spell("Raptor Strike", { rule = "melee", rankOne = true }), spell("Mongoose Bite", { rule = "melee" }),
-        spell("Counterattack", { talentOnly = true, rule = "counter" }), spell("Wing Clip", { rankOne = true }),
-        spell("Deterrence", { talentOnly = true }), spell("Concussive Shot", { ammo = true }), spell("Volley", { ammo = true }),
-    },
+    spell("Auto Shot", { special = "autoshot", ammo = true }), spell("Hunter's Mark", { rule = "mark" }),
+    spell("Serpent Sting", { rule = "sting", rankOne = true, ammo = true }),
+    spell("Aimed Shot", { talentOnly = true, rule = "aimed", ammo = true }),
+    spell("Arcane Shot", { rule = "arcane", rankOne = true, ammo = true }),
+    spell("Multi-Shot", { rule = "multi", rankOne = true, ammo = true }), spell("Concussive Shot", { ammo = true }),
+    spell("Rapid Fire", { rule = "cooldown" }), spell("Bestial Wrath", { talentOnly = true, rule = "cooldown" }),
+    spell("Intimidation", { talentOnly = true }),
+    spell("Raptor Strike", { rule = "melee", rankOne = true }), spell("Mongoose Bite", { rule = "melee" }),
+    spell("Counterattack", { talentOnly = true, rule = "counter" }), spell("Wing Clip", { rankOne = true }),
+    spell("Scatter Shot", { talentOnly = true, ammo = true }), spell("Wyvern Sting", { talentOnly = true }),
+    spell("Deterrence", { talentOnly = true }), spell("Volley", { ammo = true }),
 }
-A.combatRows = { beastmastery = { 7, 6 }, marksmanship = { 7, 6 }, survival = { 7, 7 } }
+A.combatRows = { 7, 11 }
+A.COMBAT_SLOTS = 21
 
 -- Row one escapes, traps and the pet heal; row two utility shots, with the racial filling the last slot.
 A.control = {
@@ -74,8 +58,8 @@ A.racials = {
     Tauren = { "War Stomp" }, Troll = { "Berserking" },
 }
 
-function A:List(mode) return self.combat[mode] or self.combat.beastmastery end
-function A:CombatMap(mode, include) return self:SlotMap(self:List(mode), self.combatRows[mode], include) end
+function A:List() return self.combat end
+function A:CombatMap(include) return self:SlotMap(self.combat, self.combatRows, include) end
 function A:SlotMap(list, rows, include)
     rows = rows or { 7, 7 }; local slots, dataIndex = {}, 1
     for rowIndex, rowSize in ipairs(rows) do

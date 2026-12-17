@@ -26,7 +26,7 @@ function Config:CreatePanel()
     title:SetPoint("TOPLEFT", 16, -16); title:SetText("HelloHunter")
     local subtitle = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
-    subtitle:SetText("Spec-aware Hunter ability manager for Classic Era.")
+    subtitle:SetText("Hunter ability manager for Classic Era.")
     local bars = checkbox(panel, "Show HelloHunter bars", subtitle)
     local utility = checkbox(panel, "Show attached utility buttons", bars)
     local locked = checkbox(panel, "Lock combat cluster", utility)
@@ -36,7 +36,7 @@ function Config:CreatePanel()
     reset:SetScript("OnClick", function() ns.ActionBar:ResetPosition() end)
     local help = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     help:SetPoint("TOPLEFT", reset, "BOTTOMLEFT", 0, -16); help:SetJustifyH("LEFT")
-    help:SetText("Use the header toggle to cycle Beast Mastery, Marksmanship, and Survival.\n" ..
+    help:SetText("Talent spells join the combat panel as you learn them.\n" ..
         "Aspects, pet care and Eagle Eye stay attached to the cluster's right edge.\n" ..
         "Ctrl casts Rank 1 on supported spells. Use /hhu keys to edit bindings.")
     local function sync()

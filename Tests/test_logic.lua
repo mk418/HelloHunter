@@ -63,7 +63,6 @@ local function fire(event, ...) for _, handler in ipairs(ns.eventHandlers[event]
 assert(loadfile("Abilities.lua"))("HelloHunter", ns)
 assert(loadfile("Macros.lua"))("HelloHunter", ns)
 HelloHunterCharDB = {}
-assert(loadfile("SpecIndicator.lua"))("HelloHunter", ns)
 assert(loadfile("Helper.lua"))("HelloHunter", ns)
 assert(loadfile("Mana.lua"))("HelloHunter", ns)
 assert(loadfile("AutoShot.lua"))("HelloHunter", ns)
@@ -79,28 +78,28 @@ local function contains(list, name)
     for _, ability in ipairs(list) do if ability.name == name then return true end end
 end
 
--- Spec detection
-state.talents = { 0, 0, 0 }; expect(ns.SpecIndicator:Detect() == "beastmastery", "zero talents should default Beast Mastery")
-state.talents = { 5, 25, 10 }; expect(ns.SpecIndicator:Detect() == "marksmanship", "highest talent tree should select Marksmanship")
-state.talents = { 5, 10, 25 }; expect(ns.SpecIndicator:Detect() == "survival", "highest talent tree should select Survival")
-expect(ns.SpecIndicator:Select("beastmastery") and ns.SpecIndicator:Next("beastmastery") == "marksmanship", "manual modes should persist and cycle")
-expect(ns.SpecIndicator:Next("survival") == "beastmastery", "mode cycle should wrap")
-
--- Layouts
-for mode, rows in pairs(ns.Abilities.combatRows) do
-    local total = 0; for _, size in ipairs(rows) do total = total + size; expect(size <= 7, mode .. " rows fit seven columns") end
-    expect(total == #ns.Abilities:List(mode), mode .. " row sizes should cover its whole list")
-end
-learn("Auto Shot", "Hunter's Mark", "Serpent Sting", "Arcane Shot", "Multi-Shot", "Concussive Shot", "Aimed Shot",
+-- Layout: one list for every talent build
+local rows = ns.Abilities.combatRows
+expect(rows[1] <= 7, "the ranged rotation fits row one")
+expect(rows[1] + rows[2] == #ns.Abilities:List(), "row sizes cover the whole list")
+expect(#ns.Abilities:List() <= ns.Abilities.COMBAT_SLOTS, "the list fits three rows")
+learn("Auto Shot", "Hunter's Mark", "Serpent Sting", "Arcane Shot", "Multi-Shot", "Concussive Shot",
     "Rapid Fire", "Raptor Strike", "Mongoose Bite", "Wing Clip", "Volley")
 local known = function(ability) return state.known[ability.name] end
-local bm = ns.Abilities:CombatMap("beastmastery", known)
-local mm = ns.Abilities:CombatMap("marksmanship", known)
-expect(bm[1].name == "Auto Shot" and bm[2].name == "Hunter's Mark", "Auto Shot and Hunter's Mark lead every layout")
-expect(bm[7] == nil and bm[8].name == "Rapid Fire", "unlearned Bestial Wrath leaves a gap; row two starts with Rapid Fire")
-expect(mm[4].name == "Aimed Shot", "Marksmanship puts Aimed Shot before Arcane Shot")
-expect(contains(ns.Abilities:List("survival"), "Wyvern Sting") and contains(ns.Abilities:List("survival"), "Counterattack"),
-    "Survival talents stay on its page")
+local map = ns.Abilities:CombatMap(known)
+expect(map[1].name == "Auto Shot" and map[2].name == "Hunter's Mark", "Auto Shot and Hunter's Mark lead the layout")
+expect(map[4].name == "Arcane Shot" and map[7] == nil, "unlearned Aimed Shot compacts row one")
+expect(map[8].name == "Rapid Fire" and map[12].name == "Volley" and map[13] == nil, "no talents: two rows")
+state.known["Aimed Shot"] = true
+map = ns.Abilities:CombatMap(known)
+expect(map[4].name == "Aimed Shot" and map[7].name == "Concussive Shot", "Aimed Shot goes before Arcane Shot")
+-- 0/21/30 learns five talent spells: one more than two rows hold.
+for _, name in ipairs({ "Scatter Shot", "Deterrence", "Counterattack", "Wyvern Sting" }) do state.known[name] = true end
+map = ns.Abilities:CombatMap(known)
+expect(map[14] and map[15] and map[16].name == "Volley" and map[17] == nil, "a full build spills into row three")
+for _, name in ipairs({ "Bestial Wrath", "Intimidation", "Wyvern Sting", "Counterattack", "Deterrence", "Scatter Shot" }) do
+    expect(contains(ns.Abilities:List(), name), name .. " is in the shared layout")
+end
 local control = {}; for _, ability in ipairs(ns.Abilities.control) do control[#control + 1] = ability end
 expect(#control == 13, "control leaves the last slot for the racial")
 for _, name in ipairs({ "Find Herbs", "Track Beasts", "Track Humanoids" }) do
@@ -108,7 +107,7 @@ for _, name in ipairs({ "Find Herbs", "Track Beasts", "Track Humanoids" }) do
 end
 
 -- Macros
-expect(ns.Macros:For(ns.Abilities:List("survival")[1]) == "#showtooltip Auto Shot\n/cast !Auto Shot",
+expect(ns.Macros:For(ns.Abilities:List()[1]) == "#showtooltip Auto Shot\n/cast !Auto Shot",
     "Auto Shot never toggles itself off")
 expect(ns.Macros:For({ name = "Serpent Sting", rankOne = true }) ==
     "#showtooltip Serpent Sting\n/cast [mod:ctrl] Serpent Sting(Rank 1); Serpent Sting", "Ctrl casts Rank 1")
@@ -125,33 +124,34 @@ learn("Auto Shot", "Hunter's Mark", "Serpent Sting", "Arcane Shot", "Multi-Shot"
     "Mongoose Bite", "Counterattack", "Rapid Fire", "Bestial Wrath", "Aspect of the Hawk", "Aspect of the Monkey",
     "Aspect of the Cheetah", "Mend Pet", "Feed Pet", "Revive Pet")
 state.range = { ["Auto Shot"] = 1, ["Raptor Strike"] = 0 }
-local result = ns.Helper:Compute("beastmastery")
+local result = ns.Helper:Compute()
 expect(result["Aspect of the Hawk"] and result["Hunter's Mark"] and result["Hunter's Mark"].optimal,
     "missing aspect and Hunter's Mark come first")
 state.buffs = { aura("Aspect of the Hawk") }; state.debuffs = { aura("Hunter's Mark") }
-result = ns.Helper:Compute("beastmastery")
+result = ns.Helper:Compute()
 expect(not result["Aspect of the Hawk"] and result["Serpent Sting"].optimal, "Serpent Sting follows the mark")
 state.debuffs = { aura("Hunter's Mark"), aura("Serpent Sting") }
-result = ns.Helper:Compute("marksmanship"); expect(result["Aimed Shot"] and result["Aimed Shot"].optimal, "Marksmanship opens with Aimed Shot")
-result = ns.Helper:Compute("beastmastery"); expect(result["Arcane Shot"] and result["Arcane Shot"].optimal, "other specs use Arcane Shot")
+result = ns.Helper:Compute(); expect(result["Aimed Shot"] and result["Aimed Shot"].optimal, "Aimed Shot leads when learned")
+state.known["Aimed Shot"] = nil
+result = ns.Helper:Compute(); expect(result["Arcane Shot"] and result["Arcane Shot"].optimal, "without Aimed Shot, Arcane Shot")
 state.cooldowns["Arcane Shot"] = 5
-result = ns.Helper:Compute("beastmastery"); expect(result["Auto Shot"] and result["Auto Shot"].optimal, "solo, nothing else: start Auto Shot")
-state.grouped = true; result = ns.Helper:Compute("beastmastery")
+result = ns.Helper:Compute(); expect(result["Auto Shot"] and result["Auto Shot"].optimal, "solo, nothing else: start Auto Shot")
+state.grouped = true; result = ns.Helper:Compute()
 expect(result["Multi-Shot"] and result["Multi-Shot"].optimal, "grouped: Multi-Shot")
-state.grouped, state.autoShooting = false, true; result = ns.Helper:Compute("beastmastery")
+state.grouped, state.autoShooting = false, true; result = ns.Helper:Compute()
 expect(not result["Auto Shot"], "Auto Shot running: nothing to press")
 state.cooldowns, state.autoShooting = {}, false
-state.mana = 10; result = ns.Helper:Compute("beastmastery")
+state.mana = 10; result = ns.Helper:Compute()
 expect(result["Auto Shot"] and not result["Arcane Shot"], "low mana saves mana for stings")
 state.mana = 100
-state.targetHealth = 15; state.debuffs = {}; result = ns.Helper:Compute("beastmastery")
+state.targetHealth = 15; state.debuffs = {}; result = ns.Helper:Compute()
 expect(not result["Hunter's Mark"] and not result["Serpent Sting"] and result["Arcane Shot"], "no mark or sting on a dying target")
 state.targetHealth = 100
 
 -- Suggestions: melee
 state.range = { ["Auto Shot"] = 0, ["Raptor Strike"] = 1 }; state.usable = { ["Mongoose Bite"] = false, Counterattack = false }
-result = ns.Helper:Compute("survival"); expect(result["Raptor Strike"] and result["Raptor Strike"].optimal, "melee: Raptor Strike")
-state.usable = {}; result = ns.Helper:Compute("survival")
+result = ns.Helper:Compute(); expect(result["Raptor Strike"] and result["Raptor Strike"].optimal, "melee: Raptor Strike")
+state.usable = {}; result = ns.Helper:Compute()
 expect(result["Mongoose Bite"].optimal and result.Counterattack and result.Counterattack.soft, "dodge and parry procs win")
 expect(ns.Helper:RangeState() == "MELEE", "range state: melee")
 state.range = { ["Auto Shot"] = 0, ["Raptor Strike"] = 0 }; expect(ns.Helper:RangeState() == "OUT", "range state: dead zone or out")
@@ -159,23 +159,23 @@ state.range = { ["Auto Shot"] = 1, ["Raptor Strike"] = 1 }
 
 -- Aspects in combat
 state.inCombat = true; state.buffs = { aura("Aspect of the Cheetah") }; state.range = { ["Auto Shot"] = 1 }
-result = ns.Helper:Compute("beastmastery")
+result = ns.Helper:Compute()
 expect(result["Aspect of the Hawk"], "Cheetah in combat: switch to Hawk")
 expect(result["Rapid Fire"] and result["Rapid Fire"].soft, "Rapid Fire is a soft cooldown in combat")
 expect(not result["Bestial Wrath"], "no Bestial Wrath without a pet")
 
 -- Pet care
 state.buffs = { aura("Aspect of the Hawk") }; state.pet = true; state.petHealth = 30
-result = ns.Helper:Compute("beastmastery")
+result = ns.Helper:Compute()
 expect(result["Mend Pet"] and result["Mend Pet"].hard and result["Bestial Wrath"], "low pet: Mend Pet; pet out: Bestial Wrath")
-state.petBuffs = { aura("Mend Pet") }; result = ns.Helper:Compute("beastmastery"); expect(not result["Mend Pet"], "no second Mend Pet")
+state.petBuffs = { aura("Mend Pet") }; result = ns.Helper:Compute(); expect(not result["Mend Pet"], "no second Mend Pet")
 state.inCombat, state.petHealth, state.petBuffs, state.happiness = false, 100, {}, 1
-result = ns.Helper:Compute("beastmastery"); expect(result["Feed Pet"] and result["Feed Pet"].hard, "unhappy pet: feed it")
-state.happiness = 2; result = ns.Helper:Compute("beastmastery"); expect(result["Feed Pet"].soft, "content pet: soft reminder")
-state.petBuffs = { aura("Feed Pet Effect") }; result = ns.Helper:Compute("beastmastery"); expect(not result["Feed Pet"], "already eating")
-state.inCombat, state.petBuffs = true, {}; result = ns.Helper:Compute("beastmastery"); expect(not result["Feed Pet"], "no feeding in combat")
+result = ns.Helper:Compute(); expect(result["Feed Pet"] and result["Feed Pet"].hard, "unhappy pet: feed it")
+state.happiness = 2; result = ns.Helper:Compute(); expect(result["Feed Pet"].soft, "content pet: soft reminder")
+state.petBuffs = { aura("Feed Pet Effect") }; result = ns.Helper:Compute(); expect(not result["Feed Pet"], "already eating")
+state.inCombat, state.petBuffs = true, {}; result = ns.Helper:Compute(); expect(not result["Feed Pet"], "no feeding in combat")
 expect(ns.Helper:PetHappiness() == 2, "happiness read for a living pet")
-state.petDead = true; result = ns.Helper:Compute("beastmastery")
+state.petDead = true; result = ns.Helper:Compute()
 expect(result["Revive Pet"] and ns.Helper:PetHappiness() == nil, "dead pet: Revive Pet, no happiness")
 state.petDead, state.inCombat = false, false
 

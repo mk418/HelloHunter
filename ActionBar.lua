@@ -4,6 +4,7 @@ local AB = ns.ActionBar
 
 local BUTTON, GAP, ROW_GAP, SECTION = 36, 4, 4, 10
 local COLS, ROWS, HEADER, WIDTH, MAX_SLOTS = 7, 2, 30, 316, 14
+local COMBAT_SLOTS = ns.Abilities.COMBAT_SLOTS
 local UTILITY_COLS, UTILITY_ROWS, MAX_UTILITY = 4, 7, 28
 local PET_BUTTON, PET_GAP, PET_SLOTS = 28, 4, 10
 local MANA = Enum and Enum.PowerType and Enum.PowerType.Mana or 0
@@ -184,22 +185,22 @@ local function applyAbility(button, ability)
     button.icon:SetTexture(iconFor(ability))
 end
 
-function AB:BuildMaps()
-    self.maps = {}
-    for _, mode in ipairs({ "beastmastery", "marksmanship", "survival" }) do
-        self.maps[mode] = ns.Abilities:CombatMap(mode, include)
-    end
+local function gridHeight(rows) return rows * BUTTON + (rows - 1) * ROW_GAP end
+local function clusterHeight(combatRows)
+    return HEADER + SECTION + PET_BUTTON + SECTION + gridHeight(ROWS) + SECTION + gridHeight(combatRows)
 end
 
 function AB:ConfigureSecureMaps()
     if InCombatLockdown() then self.pendingRefresh = true; return end
-    self:BuildMaps()
+    local slots, used = ns.Abilities:CombatMap(include), 0
     for index, button in ipairs(self.buttons) do
-        for state, slots in pairs(self.maps) do button:SetAttribute("macrotext-" .. state, ns.Macros:For(slots[index])) end
+        local ability = slots[index]; applyAbility(button, ability)
+        button:SetAttribute("macrotext", ns.Macros:For(ability)); button:SetShown(ability ~= nil)
+        if ability then used = index end
     end
-    local mode = ns.SpecIndicator:Current(); self.container:SetAttribute("mode", mode)
-    self.container:Execute([[ self:RunAttribute("apply") ]])
-    self.pendingRefresh = nil; self:RefreshControls(); self:RefreshUtility(); self:ApplyVisualState(true)
+    -- The third row appears only for builds with more than fourteen combat spells.
+    self.container:SetHeight(clusterHeight(math.max(ROWS, math.ceil(used / COLS))))
+    self.pendingRefresh = nil; self:RefreshControls(); self:RefreshUtility(); ns.Keybinds:RefreshLabels()
 end
 
 function AB:RefreshControls()
@@ -229,23 +230,6 @@ function AB:RefreshUtility()
     ns.Keybinds:Apply(); ns.Keybinds:RefreshLabels()
 end
 
-function AB:ApplyVisualState(force)
-    local effective = self.container:GetAttribute("effectiveState")
-    if not effective or (not force and effective == self.visualState) then return end
-    self.visualState = effective
-    local slots = self.maps and self.maps[effective] or {}
-    for index, button in ipairs(self.buttons) do applyAbility(button, slots[index]) end
-    ns.Keybinds:RefreshLabels()
-end
-
-local function createToggle(parent, name, width, text, script)
-    local button = CreateFrame("Button", name, parent, "SecureHandlerClickTemplate")
-    button:SetSize(width, 22); button:RegisterForClicks("AnyUp")
-    local bg = button:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0.08, 0.08, 0.12, 0.9)
-    local label = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); label:SetPoint("CENTER"); label:SetText(text)
-    button.label, button.bg = label, bg; button:SetFrameRef("root", parent); button:SetAttribute("_onclick", script); return button
-end
-
 function AB:UpdateUtilityPosition()
     local panel = self.utilityPanel
     if not panel then return end
@@ -269,36 +253,15 @@ end
 
 function AB:Build()
     if self.container then return end
-    local gridHeight = ROWS * BUTTON + (ROWS - 1) * ROW_GAP
-    local controlHeight = ROWS * BUTTON + (ROWS - 1) * ROW_GAP
-    local height = HEADER + SECTION + PET_BUTTON + SECTION + controlHeight + SECTION + gridHeight
+    local controlHeight = gridHeight(ROWS)
     local container = CreateFrame("Frame", "HelloHunterCluster", UIParent, "SecureHandlerStateTemplate")
-    container:SetSize(WIDTH, height); container:SetClampedToScreen(true); container:SetMovable(true)
+    container:SetSize(WIDTH, clusterHeight(ROWS)); container:SetClampedToScreen(true); container:SetMovable(true)
     container:RegisterForDrag("LeftButton"); container:SetScript("OnDragStart", function(self) if not HelloHunterCharDB.locked then self:StartMoving() end end)
     container:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); AB:SavePosition() end)
-    container:SetAttribute("apply", [[
-        local state = self:GetAttribute("mode") or "beastmastery"
-        for index = 1, 14 do
-            local button = self:GetFrameRef("button" .. index)
-            local macro = button:GetAttribute("macrotext-" .. state)
-            button:SetAttribute("macrotext", macro or "")
-            if macro and macro ~= "" then button:Show() else button:Hide() end
-        end
-        self:SetAttribute("effectiveState", state)
-    ]])
     self.container = container
     local moveBg = container:CreateTexture(nil, "BACKGROUND"); moveBg:SetAllPoints(); moveBg:SetColorTexture(0.15, 0.55, 0.85, 0.12); self.moveBg = moveBg
 
     local header = CreateFrame("Frame", nil, container); header:SetSize(WIDTH, HEADER); header:SetPoint("TOP")
-    local school = createToggle(container, "HelloHunter_ModeToggle", 64, "BEAST", [[
-        local root = self:GetFrameRef("root"); local value = root:GetAttribute("mode") or "beastmastery"
-        if value == "beastmastery" then value = "marksmanship"
-        elseif value == "marksmanship" then value = "survival"
-        else value = "beastmastery" end
-        root:SetAttribute("mode", value); root:RunAttribute("apply")
-    ]])
-    school:SetPoint("TOPRIGHT", container, "TOPRIGHT", 0, -4); self.schoolToggle = school
-
     local mana = CreateFrame("StatusBar", nil, header); mana:SetSize(118, 13); mana:SetPoint("CENTER", 0, 5)
     mana:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar"); mana:SetStatusBarColor(0.2, 0.45, 1)
     local manaBg = mana:CreateTexture(nil, "BACKGROUND"); manaBg:SetAllPoints(); manaBg:SetColorTexture(0, 0, 0, 0.65)
@@ -331,8 +294,8 @@ function AB:Build()
 
     self.buttons = {}
     local gridTop = -(HEADER + SECTION + PET_BUTTON + SECTION + controlHeight + SECTION)
-    for index = 1, MAX_SLOTS do
-        local button = createButton(container, "Action" .. index); self.buttons[index] = button; container:SetFrameRef("button" .. index, button)
+    for index = 1, COMBAT_SLOTS do
+        local button = createButton(container, "Action" .. index); self.buttons[index] = button
         local row, column = math.floor((index - 1) / COLS), (index - 1) % COLS
         button:SetPoint("TOPLEFT", container, "TOPLEFT", 20 + column * (BUTTON + GAP), gridTop - row * (BUTTON + ROW_GAP))
     end
@@ -350,13 +313,6 @@ function AB:Build()
 end
 
 function AB:RefreshSecureState() if self.container then self:ConfigureSecureMaps() end end
-
-function AB:SetMode(mode)
-    if not ns.SpecIndicator:IsMode(mode) then return end
-    if InCombatLockdown() then print("|cffabd473HelloHunter|r click the mode toggle to change it in combat."); return end
-    ns.SpecIndicator:Select(mode); self.container:SetAttribute("mode", mode)
-    self.container:Execute([[ self:RunAttribute("apply") ]]); self:ApplyVisualState(true)
-end
 
 function AB:SavePosition()
     local point, _, relativePoint, x, y = self.container:GetPoint()
@@ -449,15 +405,8 @@ function AB:Tick()
     local combatShown = self.container:IsShown()
     local utilityShown = self.utilityPanel and self.utilityPanel:IsShown()
     if not combatShown and not utilityShown then return end
-    self:ApplyVisualState()
     self:RefreshPetBar(); self:RefreshHappiness()
-    local school = self.container:GetAttribute("mode") or "beastmastery"
-    if HelloHunterCharDB.selectedMode ~= school then ns.SpecIndicator:Select(school) end
-    self.schoolToggle.label:SetText(ns.SpecIndicator:Label(school))
-    if school == "beastmastery" then self.schoolToggle.bg:SetColorTexture(0.42, 0.22, 0.08, 0.95); self.schoolToggle.label:SetTextColor(1, 0.65, 0.3)
-    elseif school == "marksmanship" then self.schoolToggle.bg:SetColorTexture(0.12, 0.22, 0.42, 0.95); self.schoolToggle.label:SetTextColor(0.45, 0.7, 1)
-    else self.schoolToggle.bg:SetColorTexture(0.15, 0.32, 0.12, 0.95); self.schoolToggle.label:SetTextColor(0.55, 1, 0.45) end
-    local results = ns.Helper:Compute(school)
+    local results = ns.Helper:Compute()
     for index, button in ipairs(self.petButtons) do
         local name = GetPetActionInfo(index)
         setHardGlow(button, name and results[name] and results[name].hard or false)

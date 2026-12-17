@@ -12,7 +12,6 @@ Core.lua
 Config.lua
 Abilities.lua
 Macros.lua
-SpecIndicator.lua
 Helper.lua
 Mana.lua
 AutoShot.lua

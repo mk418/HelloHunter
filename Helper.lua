@@ -80,7 +80,7 @@ function H:PetHappiness()
     return (GetPetHappiness())
 end
 
-function H:Compute(mode)
+function H:Compute()
     local result = {}
     local manaPercent = percent("player", MANA)
     local targetPercent = hostileTarget() and percent("target") or 100
@@ -119,7 +119,7 @@ function H:Compute(mode)
         local autoShooting = IsAutoRepeatSpell and IsAutoRepeatSpell("Auto Shot")
         if GetSpellInfo("Hunter's Mark") and not self:Debuff("Hunter's Mark", true) and targetPercent > 30 then best = "Hunter's Mark"
         elseif GetSpellInfo("Serpent Sting") and self:DebuffRemaining("Serpent Sting") <= 2 and targetPercent > 20 then best = "Serpent Sting"
-        elseif manaPercent > 20 and mode == "marksmanship" and ready("Aimed Shot") then best = "Aimed Shot"
+        elseif manaPercent > 20 and ready("Aimed Shot") then best = "Aimed Shot"
         elseif manaPercent > 20 and ready("Arcane Shot") then best = "Arcane Shot"
         -- Multi-Shot pulls whatever stands next to the target; only suggested in a group.
         elseif manaPercent > 20 and IsInGroup() and ready("Multi-Shot") then best = "Multi-Shot"

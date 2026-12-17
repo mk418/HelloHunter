@@ -59,9 +59,6 @@ SlashCmdList.HELLOHUNTER = function(message)
         if argument == "clear" then ns.Keybinds:ClearAll()
         elseif argument == "reset" then ns.Keybinds:ResetDefaults()
         else ns.Keybinds:ToggleMode() end
-    elseif (command == "spec" or command == "mode") and ns.enabled then
-        if ns.SpecIndicator:IsMode(argument) then ns.ActionBar:SetMode(argument)
-        else print("|cffabd473HelloHunter|r modes: beastmastery, marksmanship, survival") end
     elseif command == "utility" and ns.enabled then
         if argument == "on" then ns.ActionBar:SetUtilityVisible(true)
         elseif argument == "off" then ns.ActionBar:SetUtilityVisible(false)
@@ -71,7 +68,6 @@ SlashCmdList.HELLOHUNTER = function(message)
         print("  /hhu config || /hhu reset")
         print("  /hhu bars [on||off]   /hhu castbar [on||off]")
         print("  /hhu pos [lock||unlock||reset]   /hhu keys [clear||reset]")
-        print("  /hhu spec <beastmastery||marksmanship||survival>")
         print("  /hhu utility [on||off]")
     end
 end
