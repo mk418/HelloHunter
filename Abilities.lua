@@ -15,16 +15,16 @@ end
 -- row two and only spill into a third row when a build has more than fourteen spells.
 A.combat = {
     spell("Auto Shot", { special = "autoshot", ammo = true }), spell("Hunter's Mark", { rule = "mark" }),
-    spell("Serpent Sting", { rule = "sting", rankOne = true, ammo = true }),
-    spell("Aimed Shot", { talentOnly = true, rule = "aimed", ammo = true }),
-    spell("Arcane Shot", { rule = "arcane", rankOne = true, ammo = true }),
-    spell("Multi-Shot", { rule = "multi", rankOne = true, ammo = true }), spell("Concussive Shot", { ammo = true }),
+    spell("Serpent Sting", { rule = "sting", rankOne = true }),
+    spell("Aimed Shot", { talentOnly = true, rule = "aimed" }),
+    spell("Arcane Shot", { rule = "arcane", rankOne = true }),
+    spell("Multi-Shot", { rule = "multi", rankOne = true }), spell("Concussive Shot"),
     spell("Rapid Fire", { rule = "cooldown" }), spell("Bestial Wrath", { talentOnly = true, rule = "cooldown" }),
     spell("Intimidation", { talentOnly = true }),
     spell("Raptor Strike", { rule = "melee", rankOne = true }), spell("Mongoose Bite", { rule = "melee" }),
     spell("Counterattack", { talentOnly = true, rule = "counter" }), spell("Wing Clip", { rankOne = true }),
-    spell("Scatter Shot", { talentOnly = true, ammo = true }), spell("Wyvern Sting", { talentOnly = true }),
-    spell("Deterrence", { talentOnly = true }), spell("Volley", { ammo = true }),
+    spell("Scatter Shot", { talentOnly = true }), spell("Wyvern Sting", { talentOnly = true }),
+    spell("Deterrence", { talentOnly = true }), spell("Volley"),
 }
 A.combatRows = { 7, 11 }
 A.COMBAT_SLOTS = 21
@@ -33,8 +33,8 @@ A.COMBAT_SLOTS = 21
 A.control = {
     spell("Feign Death"), spell("Disengage", { rankOne = true }), spell("Freezing Trap"), spell("Frost Trap"),
     spell("Immolation Trap"), spell("Explosive Trap"), spell("Mend Pet", { rule = "mend", rankOne = true }),
-    spell("Distracting Shot", { ammo = true }), spell("Viper Sting", { ammo = true }), spell("Scorpid Sting", { ammo = true }),
-    spell("Tranquilizing Shot", { ammo = true }), spell("Scare Beast"), spell("Flare"),
+    spell("Distracting Shot"), spell("Viper Sting"), spell("Scorpid Sting"),
+    spell("Tranquilizing Shot"), spell("Scare Beast"), spell("Flare"),
 }
 A.controlRows = { 7, 7 }
 

@@ -114,6 +114,11 @@ expect(ns.Macros:For({ name = "Serpent Sting", rankOne = true }) ==
 expect(ns.Macros:For({ name = "Freezing Trap" }) == "#showtooltip Freezing Trap\n/cast Freezing Trap", "plain cast")
 
 -- Ammo
+for _, list in ipairs({ ns.Abilities:List(), ns.Abilities.control, ns.Abilities.utility }) do
+    for _, ability in ipairs(list) do
+        expect((ability.ammo or false) == (ability.name == "Auto Shot"), "only Auto Shot shows the ammo count: " .. ability.name)
+    end
+end
 expect(ns.Abilities:UsesAmmo() and ns.Abilities:AmmoCount() == 1000, "bows and guns count ammo")
 state.rangedSubclass = 16; expect(not ns.Abilities:UsesAmmo(), "thrown weapons need no ammo")
 state.rangedSubclass, state.rangedItem = 2, nil; expect(not ns.Abilities:UsesAmmo(), "no ranged weapon, no ammo count")

@@ -9,7 +9,7 @@ HelloHunter is a lean, opinionated Hunter ability manager for World of Warcraft 
 - Attached utility panel for aspects (the active one gets a green border), pet care, Trueshot Aura, and Eagle Eye. Tracking is left to HelloTracker.
 - Integrated ten-slot pet action row with cooldown, active-action, autocast, and binding indicators, and a happiness strip underneath it.
 - Auto Shot timer in the header. It turns red for the last half second, when moving delays the shot.
-- Ammo counts on every shot button, red under 200. Thrown weapons show no count.
+- Ammo count on the Auto Shot button, red under 200. Thrown weapons show no count.
 - Range readout above the cluster: MELEE, RANGE, or OUT (which includes the dead zone).
 - Suggestions for aspects, Hunter's Mark, Serpent Sting, Aimed and Arcane Shot, Auto Shot, melee procs, Rapid Fire, Bestial Wrath, Mend Pet, Feed Pet, and Revive Pet.
 - Ctrl casts Rank 1 for supported spells unless that chord already belongs to a WoW binding, such as the default pet controls.

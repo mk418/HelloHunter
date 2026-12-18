@@ -10,6 +10,6 @@ The header holds the mana bar with the five-second rule and the Auto Shot timer.
 
 The secure ten-slot pet row is unchanged from HelloWarlock, with a happiness strip underneath it: green happy, yellow content, red unhappy.
 
-Shot buttons show the equipped ammo count, red under 200. Thrown weapons need no ammo, so they show no count.
+The Auto Shot button shows the equipped ammo count, red under 200. The other shots share that ammo, so they don't repeat it. Thrown weapons need no ammo, so they show no count.
 
 Suggestions are intentionally conservative. The addon highlights the fighting aspect (Hawk, or Monkey before Hawk), and swaps out of Cheetah or Pack in combat. It also highlights Hunter's Mark and Serpent Sting on healthy targets and the main shot: Aimed Shot once learned, otherwise Arcane Shot. Mana is kept for stings below 20%. Multi-Shot is only suggested in a group, because solo it pulls whatever stands next to the target. Only in melee range does it suggest Mongoose Bite and Counterattack procs, then Raptor Strike. Melee range is read from Wing Clip, or from five-yard items before it is learned; Raptor Strike lands on the next swing and its own range check is unreliable. Rapid Fire and Bestial Wrath glow softly in combat. Pet care covers Mend Pet below 40% pet health, Feed Pet out of combat when the pet isn't happy, and Revive Pet. The addon does not attempt Feign Death timing, trap placement, pet choice, threat management, or sting selection beyond Serpent Sting.
