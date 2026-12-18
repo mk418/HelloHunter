@@ -65,12 +65,30 @@ function H:ActiveAspect()
     for _, name in ipairs(ns.Abilities.aspects) do if self:Buff(name) then return name end end
 end
 
--- MELEE inside Raptor Strike range, RANGE inside Auto Shot range, OUT otherwise
--- (which includes the dead zone between the two).
+-- Five-yard items, for hunters too low for Wing Clip. They need not be owned,
+-- but the client must have their data, so several are requested up front.
+local MELEE_ITEMS = { 8149, 15826, 16308, 17117 }
+local ItemInRange = C_Item and C_Item.IsItemInRange
+if C_Item and C_Item.RequestLoadItemDataByID then
+    for _, itemID in ipairs(MELEE_ITEMS) do C_Item.RequestLoadItemDataByID(itemID) end
+end
+
+-- Raptor Strike lands on the next swing, so its own range check is no use here:
+-- it can't tell melee from a distance. Wing Clip is a normal targeted strike.
+local function inMelee()
+    if GetSpellInfo("Wing Clip") then return inRange("Wing Clip") == 1 end
+    if not ItemInRange then return false end
+    for _, itemID in ipairs(MELEE_ITEMS) do if ItemInRange(itemID, "target") == true then return true end end
+    return false
+end
+
+-- RANGE inside Auto Shot range (which has a minimum distance, so it rules out
+-- melee), MELEE inside Wing Clip range, OUT otherwise (which includes the dead
+-- zone between the two).
 function H:RangeState()
     if not hostileTarget() then return nil end
-    if inRange("Raptor Strike") == 1 then return "MELEE" end
     if inRange("Auto Shot") == 1 then return "RANGE" end
+    if inMelee() then return "MELEE" end
     return "OUT"
 end
 

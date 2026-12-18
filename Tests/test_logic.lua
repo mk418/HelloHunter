@@ -7,7 +7,7 @@ local state = {
 }
 
 Enum = { PowerType = { Mana = 0 } }
-C_Spell = {}; C_UnitAuras = {}
+C_Spell = {}; C_UnitAuras = {}; C_Item = { IsItemInRange = function() return state.itemInRange end }
 local spellIDs, spellNames, spellRanks, nextID = {}, {}, {}, 1000
 local function auraEntries(unit)
     if unit == "player" then return state.buffs elseif unit == "pet" then return state.petBuffs end
@@ -148,14 +148,21 @@ state.targetHealth = 15; state.debuffs = {}; result = ns.Helper:Compute()
 expect(not result["Hunter's Mark"] and not result["Serpent Sting"] and result["Arcane Shot"], "no mark or sting on a dying target")
 state.targetHealth = 100
 
--- Suggestions: melee
-state.range = { ["Auto Shot"] = 0, ["Raptor Strike"] = 1 }; state.usable = { ["Mongoose Bite"] = false, Counterattack = false }
+-- Suggestions: melee. Raptor Strike claims to be in range everywhere, so it must not decide.
+state.known["Wing Clip"] = true
+state.range = { ["Auto Shot"] = 0, ["Raptor Strike"] = 1, ["Wing Clip"] = 1 }; state.usable = { ["Mongoose Bite"] = false, Counterattack = false }
 result = ns.Helper:Compute(); expect(result["Raptor Strike"] and result["Raptor Strike"].optimal, "melee: Raptor Strike")
 state.usable = {}; result = ns.Helper:Compute()
 expect(result["Mongoose Bite"].optimal and result.Counterattack and result.Counterattack.soft, "dodge and parry procs win")
 expect(ns.Helper:RangeState() == "MELEE", "range state: melee")
-state.range = { ["Auto Shot"] = 0, ["Raptor Strike"] = 0 }; expect(ns.Helper:RangeState() == "OUT", "range state: dead zone or out")
-state.range = { ["Auto Shot"] = 1, ["Raptor Strike"] = 1 }
+state.range = { ["Auto Shot"] = 0, ["Raptor Strike"] = 1, ["Wing Clip"] = 0 }; expect(ns.Helper:RangeState() == "OUT", "range state: dead zone or out")
+expect(not ns.Helper:Compute()["Raptor Strike"], "no Raptor Strike out of melee")
+state.range = { ["Auto Shot"] = 1, ["Raptor Strike"] = 1, ["Wing Clip"] = 0 }
+expect(ns.Helper:RangeState() == "RANGE" and not ns.Helper:Compute()["Raptor Strike"], "no Raptor Strike at range")
+state.known["Wing Clip"] = nil; state.range = { ["Auto Shot"] = 0, ["Raptor Strike"] = 1 }
+expect(ns.Helper:RangeState() == "OUT" and not ns.Helper:Compute()["Raptor Strike"], "before Wing Clip: too far")
+state.itemInRange = true; expect(ns.Helper:RangeState() == "MELEE", "before Wing Clip: items detect melee")
+state.itemInRange = nil
 
 -- Aspects in combat
 state.inCombat = true; state.buffs = { aura("Aspect of the Cheetah") }; state.range = { ["Auto Shot"] = 1 }
