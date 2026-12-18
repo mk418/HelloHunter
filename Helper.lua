@@ -15,10 +15,10 @@ local function aura(unit, filter, name)
     end
     local getter = filter:find("HELPFUL") and UnitBuff or UnitDebuff
     for index = 1, 40 do
-        local auraName, _, count, debuffType, duration, expiration = getter(unit, index, filter:find("PLAYER") and "PLAYER" or nil)
+        local auraName, _, count, debuffType, duration, expiration, _, _, _, spellID = getter(unit, index, filter:find("PLAYER") and "PLAYER" or nil)
         if not auraName then break end
         if not name or auraName == name then
-            return { name = auraName, applications = count, dispelName = debuffType, duration = duration, expirationTime = expiration }
+            return { name = auraName, applications = count, dispelName = debuffType, duration = duration, expirationTime = expiration, spellId = spellID }
         end
     end
 end
@@ -92,6 +92,18 @@ function H:RangeState()
     return "OUT"
 end
 
+-- Crowd control that damage breaks, whoever cast it. Wyvern Sting's sleep is
+-- followed by a damage effect with the same name, which is safe to shoot.
+local BREAKABLE = { "Wyvern Sting", "Freezing Trap Effect", "Scatter Shot" }
+local WYVERN_DAMAGE = { [24131] = true, [24134] = true, [24135] = true }
+function H:TargetIsControlled()
+    for _, name in ipairs(BREAKABLE) do
+        local data = self:Debuff(name, true)
+        if data and not WYVERN_DAMAGE[data.spellId or 0] then return true end
+    end
+    return false
+end
+
 -- The selected sting, when it is missing or about to run out. Casting it would
 -- replace any other sting of ours, so one that is already up is left alone.
 function H:StingToCast()
@@ -139,22 +151,27 @@ function H:Compute()
     if not hostileTarget() then return result end
 
     local best
-    if self:RangeState() == "MELEE" then
-        if GetSpellInfo("Mongoose Bite") and IsUsableSpell("Mongoose Bite") and offCooldown("Mongoose Bite") then best = "Mongoose Bite"
-        elseif ready("Raptor Strike") then best = "Raptor Strike" end
-        if GetSpellInfo("Counterattack") and IsUsableSpell("Counterattack") and offCooldown("Counterattack") then
-            result.Counterattack = { soft = true, independent = true }
+    local range, controlled = self:RangeState(), self:TargetIsControlled()
+    if range == "MELEE" then
+        if not controlled then
+            if GetSpellInfo("Mongoose Bite") and IsUsableSpell("Mongoose Bite") and offCooldown("Mongoose Bite") then best = "Mongoose Bite"
+            elseif ready("Raptor Strike") then best = "Raptor Strike" end
+            if GetSpellInfo("Counterattack") and IsUsableSpell("Counterattack") and offCooldown("Counterattack") then
+                result.Counterattack = { soft = true, independent = true }
+            end
         end
-    else
+    -- Hunter's Mark deals no damage and reaches further than any shot.
+    elseif ready("Hunter's Mark") and not self:Debuff("Hunter's Mark", true) and targetPercent > 30
+        and inRange("Hunter's Mark") ~= 0 then best = "Hunter's Mark"
+    elseif range == "RANGE" and not controlled then
         local sting = targetPercent > 20 and self:StingToCast()
-        local autoShooting = IsAutoRepeatSpell and IsAutoRepeatSpell("Auto Shot")
-        if GetSpellInfo("Hunter's Mark") and not self:Debuff("Hunter's Mark", true) and targetPercent > 30 then best = "Hunter's Mark"
+        local autoShooting = ns.AutoShot.repeating or (IsAutoRepeatSpell and IsAutoRepeatSpell("Auto Shot"))
+        if not autoShooting and ready("Auto Shot") then best = "Auto Shot"
         elseif sting then best = sting
         elseif manaPercent > 20 and ready("Aimed Shot") then best = "Aimed Shot"
         elseif manaPercent > 20 and ready("Arcane Shot") then best = "Arcane Shot"
         -- Multi-Shot pulls whatever stands next to the target; only suggested in a group.
-        elseif manaPercent > 20 and IsInGroup() and ready("Multi-Shot") then best = "Multi-Shot"
-        elseif not autoShooting then best = "Auto Shot" end
+        elseif manaPercent > 20 and IsInGroup() and ready("Multi-Shot") then best = "Multi-Shot" end
     end
     if best and ready(best) then result[best] = { hard = true, optimal = true } end
 

@@ -134,7 +134,29 @@ expect(result["Aspect of the Hawk"] and result["Hunter's Mark"] and result["Hunt
     "missing aspect and Hunter's Mark come first")
 state.buffs = { aura("Aspect of the Hawk") }; state.debuffs = { aura("Hunter's Mark") }
 result = ns.Helper:Compute()
-expect(not result["Aspect of the Hawk"] and result["Serpent Sting"].optimal, "Serpent Sting follows the mark")
+expect(not result["Aspect of the Hawk"] and result["Auto Shot"].optimal, "Auto Shot follows the mark")
+ns.AutoShot.repeating = true; expect(not ns.Helper:Compute()["Auto Shot"], "the autorepeat event also means Auto Shot is running")
+ns.AutoShot.repeating = nil; state.autoShooting = true; result = ns.Helper:Compute()
+expect(not result["Auto Shot"] and result["Serpent Sting"].optimal, "Serpent Sting follows Auto Shot")
+-- Out of shot range or in the dead zone: only Hunter's Mark
+state.range = { ["Auto Shot"] = 0 }; result = ns.Helper:Compute()
+expect(not result["Serpent Sting"] and not result["Arcane Shot"] and not result["Aimed Shot"], "no shots out of range")
+state.autoShooting = false; expect(not ns.Helper:Compute()["Auto Shot"], "no Auto Shot out of range")
+state.debuffs = {}; expect(ns.Helper:Compute()["Hunter's Mark"].optimal, "Hunter's Mark reaches past shot range")
+state.range["Hunter's Mark"] = 0; expect(not ns.Helper:Compute()["Hunter's Mark"], "no mark beyond its own range")
+state.range = { ["Auto Shot"] = 1, ["Raptor Strike"] = 0 }
+-- Crowd control that damage breaks
+for _, name in ipairs({ "Wyvern Sting", "Freezing Trap Effect", "Scatter Shot" }) do
+    state.debuffs = { aura("Hunter's Mark"), aura(name) }; result = ns.Helper:Compute()
+    for _, shot in ipairs({ "Auto Shot", "Serpent Sting", "Aimed Shot", "Arcane Shot" }) do
+        expect(not result[shot], "no " .. shot .. " while " .. name .. " holds")
+    end
+end
+state.debuffs = { aura("Scatter Shot") }; expect(ns.Helper:Compute()["Hunter's Mark"], "marking a controlled target is safe")
+local wyvernDamage = aura("Wyvern Sting"); wyvernDamage.spellId = 24131
+state.debuffs = { aura("Hunter's Mark"), wyvernDamage }
+expect(ns.Helper:Compute()["Auto Shot"], "shoot once Wyvern Sting's sleep is over")
+state.autoShooting = true
 state.debuffs = { aura("Hunter's Mark"), aura("Serpent Sting") }
 -- The chosen sting: one per hunter per target
 expect(ns.Abilities:SelectedSting().name == "Serpent Sting", "Serpent Sting is the default")
@@ -156,15 +178,14 @@ result = ns.Helper:Compute(); expect(result["Aimed Shot"] and result["Aimed Shot
 state.known["Aimed Shot"] = nil
 result = ns.Helper:Compute(); expect(result["Arcane Shot"] and result["Arcane Shot"].optimal, "without Aimed Shot, Arcane Shot")
 state.cooldowns["Arcane Shot"] = 5
-result = ns.Helper:Compute(); expect(result["Auto Shot"] and result["Auto Shot"].optimal, "solo, nothing else: start Auto Shot")
 state.grouped = true; result = ns.Helper:Compute()
 expect(result["Multi-Shot"] and result["Multi-Shot"].optimal, "grouped: Multi-Shot")
-state.grouped, state.autoShooting = false, true; result = ns.Helper:Compute()
-expect(not result["Auto Shot"], "Auto Shot running: nothing to press")
+state.grouped = false; result = ns.Helper:Compute()
+for _, shot in ipairs({ "Auto Shot", "Arcane Shot", "Multi-Shot" }) do expect(not result[shot], "Auto Shot running: nothing to press") end
 state.cooldowns, state.autoShooting = {}, false
 state.mana = 10; result = ns.Helper:Compute()
 expect(result["Auto Shot"] and not result["Arcane Shot"], "low mana saves mana for stings")
-state.mana = 100
+state.mana, state.autoShooting = 100, true
 state.targetHealth = 15; state.debuffs = {}; result = ns.Helper:Compute()
 expect(not result["Hunter's Mark"] and not result["Serpent Sting"] and result["Arcane Shot"], "no mark or sting on a dying target")
 state.targetHealth = 100
@@ -176,6 +197,9 @@ result = ns.Helper:Compute(); expect(result["Raptor Strike"] and result["Raptor 
 state.usable = {}; result = ns.Helper:Compute()
 expect(result["Mongoose Bite"].optimal and result.Counterattack and result.Counterattack.soft, "dodge and parry procs win")
 expect(ns.Helper:RangeState() == "MELEE", "range state: melee")
+state.debuffs = { aura("Freezing Trap Effect") }; result = ns.Helper:Compute()
+expect(not result["Mongoose Bite"] and not result["Raptor Strike"] and not result.Counterattack, "no melee on a trapped target")
+state.debuffs = {}
 state.range = { ["Auto Shot"] = 0, ["Raptor Strike"] = 1, ["Wing Clip"] = 0 }; expect(ns.Helper:RangeState() == "OUT", "range state: dead zone or out")
 expect(not ns.Helper:Compute()["Raptor Strike"], "no Raptor Strike out of melee")
 state.range = { ["Auto Shot"] = 1, ["Raptor Strike"] = 1, ["Wing Clip"] = 0 }
