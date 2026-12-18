@@ -27,13 +27,22 @@ A.combat = {
     spell("Deterrence", { talentOnly = true }), spell("Volley"),
 }
 A.combatRows = { 7, 11 }
+
+-- A hunter can keep only one sting on a target, so these share Serpent Sting's
+-- slot and a menu picks which one it casts. Wyvern Sting is crowd control with
+-- a long cooldown, not a sting to keep up, so it keeps its own button.
+A.stings = {
+    spell("Serpent Sting", { rule = "sting", rankOne = true }), spell("Viper Sting", { rule = "sting" }),
+    spell("Scorpid Sting", { rule = "sting" }),
+}
+A.allStings = { "Serpent Sting", "Viper Sting", "Scorpid Sting", "Wyvern Sting" }
 A.COMBAT_SLOTS = 21
 
--- Row one escapes, traps and the pet heal; row two utility shots, with the racial filling the last slot.
+-- Row one escapes, traps and the pet heal; row two utility shots, with the racial last.
 A.control = {
     spell("Feign Death"), spell("Disengage", { rankOne = true }), spell("Freezing Trap"), spell("Frost Trap"),
     spell("Immolation Trap"), spell("Explosive Trap"), spell("Mend Pet", { rule = "mend", rankOne = true }),
-    spell("Distracting Shot"), spell("Viper Sting"), spell("Scorpid Sting"),
+    spell("Distracting Shot"),
     spell("Tranquilizing Shot"), spell("Scare Beast"), spell("Flare"),
 }
 A.controlRows = { 7, 7 }
@@ -59,7 +68,21 @@ A.racials = {
 }
 
 function A:List() return self.combat end
-function A:CombatMap(include) return self:SlotMap(self.combat, self.combatRows, include) end
+-- Also returns the slot holding the selected sting.
+function A:CombatMap(include)
+    local slots = self:SlotMap(self.combat, self.combatRows, include)
+    for index, ability in pairs(slots) do
+        if ability.rule == "sting" then slots[index] = self:SelectedSting(); return slots, index end
+    end
+    return slots
+end
+function A:SelectedSting()
+    local selected = HelloHunterCharDB and HelloHunterCharDB.sting
+    for _, ability in ipairs(self.stings) do
+        if ability.name == selected and GetSpellInfo(ability.name) then return ability end
+    end
+    return self.stings[1]
+end
 function A:SlotMap(list, rows, include)
     rows = rows or { 7, 7 }; local slots, dataIndex = {}, 1
     for rowIndex, rowSize in ipairs(rows) do

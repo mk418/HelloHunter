@@ -92,6 +92,18 @@ function H:RangeState()
     return "OUT"
 end
 
+-- The selected sting, when it is missing or about to run out. Casting it would
+-- replace any other sting of ours, so one that is already up is left alone.
+function H:StingToCast()
+    local sting = ns.Abilities:SelectedSting().name
+    if not GetSpellInfo(sting) then return nil end
+    for _, name in ipairs(ns.Abilities.allStings) do
+        if name ~= sting and self:Debuff(name) then return nil end
+    end
+    if sting == "Viper Sting" and (UnitPowerMax("target", MANA) <= 0 or UnitPower("target", MANA) <= 0) then return nil end
+    return self:DebuffRemaining(sting) <= 2 and sting or nil
+end
+
 -- 1 unhappy, 2 content, 3 happy; nil without a living pet.
 function H:PetHappiness()
     if not UnitExists("pet") or UnitIsDead("pet") or not GetPetHappiness then return nil end
@@ -134,9 +146,10 @@ function H:Compute()
             result.Counterattack = { soft = true, independent = true }
         end
     else
+        local sting = targetPercent > 20 and self:StingToCast()
         local autoShooting = IsAutoRepeatSpell and IsAutoRepeatSpell("Auto Shot")
         if GetSpellInfo("Hunter's Mark") and not self:Debuff("Hunter's Mark", true) and targetPercent > 30 then best = "Hunter's Mark"
-        elseif GetSpellInfo("Serpent Sting") and self:DebuffRemaining("Serpent Sting") <= 2 and targetPercent > 20 then best = "Serpent Sting"
+        elseif sting then best = sting
         elseif manaPercent > 20 and ready("Aimed Shot") then best = "Aimed Shot"
         elseif manaPercent > 20 and ready("Arcane Shot") then best = "Arcane Shot"
         -- Multi-Shot pulls whatever stands next to the target; only suggested in a group.

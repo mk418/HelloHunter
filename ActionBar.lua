@@ -38,6 +38,7 @@ local function showButtonTooltip(button, force)
             GameTooltipTextRight1:SetText("|cff808080" .. spellRank .. "|r"); GameTooltipTextRight1:Show()
         end
         if ability.rankOne then GameTooltip:AddLine("Hold Ctrl to cast Rank 1.", 0.75, 0.75, 0.75, true) end
+        if button:GetAttribute("stingmenu") then GameTooltip:AddLine("Right-click to choose a sting.", 0.75, 0.75, 0.75, true) end
     end
     GameTooltip:Show()
 end
@@ -190,9 +191,77 @@ local function clusterHeight(combatRows)
     return HEADER + SECTION + PET_BUTTON + SECTION + gridHeight(ROWS) + SECTION + gridHeight(combatRows)
 end
 
+-- The sting menu. Both snippets run in the secure environment, where "owner" is
+-- the cluster, so the menu also works in combat.
+local STING_BUTTON_CLICK = [[
+    if not self:GetAttribute("stingmenu") then return end
+    local menu = owner:GetFrameRef("stingMenu")
+    if button == "RightButton" then
+        if menu:IsShown() then menu:Hide() else menu:Show() end
+        return false
+    end
+    menu:Hide()
+]]
+local STING_CHOICE_CLICK = [[
+    owner:GetFrameRef("stingButton"):SetAttribute("macrotext", self:GetAttribute("stingmacro"))
+    owner:SetAttribute("sting", self:GetAttribute("sting"))
+    owner:GetFrameRef("stingMenu"):Hide()
+    return false
+]]
+
+function AB:BuildStingMenu()
+    local container = self.container
+    local menu = CreateFrame("Frame", "HelloHunterStingMenu", container, "SecureHandlerBaseTemplate")
+    menu:SetFrameStrata("DIALOG"); menu:EnableMouse(true); menu:Hide(); self.stingMenu = menu
+    local bg = menu:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0.05, 0.05, 0.08, 0.95)
+    container:SetFrameRef("stingMenu", menu)
+    self.stingChoices = {}
+    for index in ipairs(ns.Abilities.stings) do
+        local choice = createButton(menu, "Sting" .. index); self.stingChoices[index] = choice
+        container:WrapScript(choice, "OnClick", STING_CHOICE_CLICK)
+    end
+    for _, button in ipairs(self.buttons) do container:WrapScript(button, "OnClick", STING_BUTTON_CLICK) end
+end
+
+function AB:RefreshStingMenu(stingSlot)
+    local known = 0
+    for index, choice in ipairs(self.stingChoices) do
+        local ability = ns.Abilities.stings[index]
+        local available = include(ability); applyAbility(choice, available and ability or nil); choice:SetShown(available)
+        choice:SetAttribute("sting", ability.name); choice:SetAttribute("stingmacro", ns.Macros:For(ability))
+        choice:ClearAllPoints(); choice:SetPoint("LEFT", self.stingMenu, "LEFT", GAP + known * (BUTTON + GAP), 0)
+        if available then known = known + 1 end
+    end
+    local hasMenu = stingSlot ~= nil and known > 1
+    for index, button in ipairs(self.buttons) do button:SetAttribute("stingmenu", hasMenu and index == stingSlot or nil) end
+    self.stingButton = stingSlot and self.buttons[stingSlot] or nil
+    if hasMenu then
+        self.container:SetFrameRef("stingButton", self.stingButton)
+        self.stingMenu:SetSize(known * (BUTTON + GAP) + GAP, BUTTON + GAP * 2)
+        self.stingMenu:ClearAllPoints(); self.stingMenu:SetPoint("BOTTOM", self.stingButton, "TOP", 0, GAP)
+    else self.stingMenu:Hide() end
+    self.container:SetAttribute("sting", ns.Abilities:SelectedSting().name)
+    self:ShowSelectedSting()
+end
+
+function AB:ShowSelectedSting()
+    local selected = ns.Abilities:SelectedSting()
+    for index, choice in ipairs(self.stingChoices) do choice.active:SetShown(ns.Abilities.stings[index] == selected) end
+    if self.stingButton and self.stingButton.currentAbility ~= selected then applyAbility(self.stingButton, selected) end
+end
+
+-- Save a choice made in the menu; the secure click already changed the macro.
+function AB:SyncSting()
+    local chosen = self.container:GetAttribute("sting")
+    if not chosen or chosen == ns.Abilities:SelectedSting().name then return end
+    HelloHunterCharDB.sting = chosen; self:ShowSelectedSting()
+end
+
 function AB:ConfigureSecureMaps()
     if InCombatLockdown() then self.pendingRefresh = true; return end
-    local slots, used = ns.Abilities:CombatMap(include), 0
+    self:SyncSting()
+    local slots, stingSlot = ns.Abilities:CombatMap(include)
+    local used = 0
     for index, button in ipairs(self.buttons) do
         local ability = slots[index]; applyAbility(button, ability)
         button:SetAttribute("macrotext", ns.Macros:For(ability)); button:SetShown(ability ~= nil)
@@ -200,6 +269,7 @@ function AB:ConfigureSecureMaps()
     end
     -- The third row appears only for builds with more than fourteen combat spells.
     self.container:SetHeight(clusterHeight(math.max(ROWS, math.ceil(used / COLS))))
+    self:RefreshStingMenu(stingSlot)
     self.pendingRefresh = nil; self:RefreshControls(); self:RefreshUtility(); ns.Keybinds:RefreshLabels()
 end
 
@@ -299,6 +369,7 @@ function AB:Build()
         local row, column = math.floor((index - 1) / COLS), (index - 1) % COLS
         button:SetPoint("TOPLEFT", container, "TOPLEFT", 20 + column * (BUTTON + GAP), gridTop - row * (BUTTON + ROW_GAP))
     end
+    self:BuildStingMenu()
     self:BuildUtilityPanel(container, -(HEADER + SECTION))
     local range = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); range:SetPoint("BOTTOM", container, "TOP", 0, SECTION)
     self.rangeText = range
@@ -405,7 +476,7 @@ function AB:Tick()
     local combatShown = self.container:IsShown()
     local utilityShown = self.utilityPanel and self.utilityPanel:IsShown()
     if not combatShown and not utilityShown then return end
-    self:RefreshPetBar(); self:RefreshHappiness()
+    self:SyncSting(); self:RefreshPetBar(); self:RefreshHappiness()
     local results = ns.Helper:Compute()
     for index, button in ipairs(self.petButtons) do
         local name = GetPetActionInfo(index)

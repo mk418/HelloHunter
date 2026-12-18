@@ -11,7 +11,8 @@ HelloHunter is a lean, opinionated Hunter ability manager for World of Warcraft 
 - Auto Shot timer in the header. It turns red for the last half second, when moving delays the shot.
 - Ammo count on the Auto Shot button, red under 200. Thrown weapons show no count.
 - Range readout above the cluster: MELEE, RANGE, or OUT (which includes the dead zone).
-- Suggestions for aspects, Hunter's Mark, Serpent Sting, Aimed and Arcane Shot, Auto Shot, melee procs, Rapid Fire, Bestial Wrath, Mend Pet, Feed Pet, and Revive Pet.
+- One sting button. Right-click it, in or out of combat, to choose Serpent, Viper, or Scorpid Sting. Wyvern Sting has its own button.
+- Suggestions for aspects, Hunter's Mark, the chosen sting, Aimed and Arcane Shot, Auto Shot, melee procs, Rapid Fire, Bestial Wrath, Mend Pet, Feed Pet, and Revive Pet.
 - Ctrl casts Rank 1 for supported spells unless that chord already belongs to a WoW binding, such as the default pet controls.
 - Optional cast bar and HelloUI class-bar integration.
 

@@ -3,7 +3,7 @@ local state = {
     buffs = {}, debuffs = {}, petBuffs = {}, inCombat = false, grouped = false,
     ranks = {}, now = 100, cooldowns = {}, usable = {}, range = {}, autoShooting = false,
     pet = false, petDead = false, petHealth = 100, happiness = 3,
-    rangedItem = 1, rangedSubclass = 2, ammo = 1000, rangedSpeed = 3,
+    targetMana = 100, rangedItem = 1, rangedSubclass = 2, ammo = 1000, rangedSpeed = 3,
 }
 
 Enum = { PowerType = { Mana = 0 } }
@@ -32,8 +32,8 @@ function IsUsableSpell(name) return state.usable[name] ~= false end
 function IsSpellInRange(name) return state.range[name] end
 function IsAutoRepeatSpell() return state.autoShooting end
 function GetTalentTabInfo(index) return "Tree", nil, state.talents[index] end
-function UnitPower() return state.mana end
-function UnitPowerMax() return 100 end
+function UnitPower(unit) if unit == "target" then return state.targetMana end; return state.mana end
+function UnitPowerMax(unit) if unit == "target" then return state.targetMana end; return 100 end
 function UnitExists(unit) if unit == "pet" then return state.pet end; return unit == "target" end
 function UnitIsDead(unit) if unit == "pet" then return state.petDead end; return false end
 function UnitCanAttack() return true end
@@ -101,7 +101,7 @@ for _, name in ipairs({ "Bestial Wrath", "Intimidation", "Wyvern Sting", "Counte
     expect(contains(ns.Abilities:List(), name), name .. " is in the shared layout")
 end
 local control = {}; for _, ability in ipairs(ns.Abilities.control) do control[#control + 1] = ability end
-expect(#control == 13, "control leaves the last slot for the racial")
+expect(#control == 11, "control leaves room for the racial")
 for _, name in ipairs({ "Find Herbs", "Track Beasts", "Track Humanoids" }) do
     expect(not contains(ns.Abilities.utility, name), name .. " belongs to HelloTracker")
 end
@@ -136,6 +136,22 @@ state.buffs = { aura("Aspect of the Hawk") }; state.debuffs = { aura("Hunter's M
 result = ns.Helper:Compute()
 expect(not result["Aspect of the Hawk"] and result["Serpent Sting"].optimal, "Serpent Sting follows the mark")
 state.debuffs = { aura("Hunter's Mark"), aura("Serpent Sting") }
+-- The chosen sting: one per hunter per target
+expect(ns.Abilities:SelectedSting().name == "Serpent Sting", "Serpent Sting is the default")
+HelloHunterCharDB.sting = "Viper Sting"
+expect(ns.Abilities:SelectedSting().name == "Serpent Sting", "an unlearned choice falls back to Serpent Sting")
+state.known["Viper Sting"] = true
+local stingMap, stingSlot = ns.Abilities:CombatMap(known)
+expect(stingSlot == 3 and stingMap[3].name == "Viper Sting", "the chosen sting takes the sting slot")
+result = ns.Helper:Compute(); expect(not result["Viper Sting"], "never replace another sting of ours")
+state.debuffs = { aura("Hunter's Mark") }
+result = ns.Helper:Compute(); expect(result["Viper Sting"].optimal and not result["Serpent Sting"], "suggest the chosen sting")
+state.targetMana = 0; expect(not ns.Helper:Compute()["Viper Sting"], "no Viper Sting on a target without mana")
+state.targetMana = 100; state.debuffs = { aura("Hunter's Mark"), aura("Wyvern Sting") }
+expect(not ns.Helper:Compute()["Viper Sting"], "leave Wyvern Sting alone")
+state.debuffs = { aura("Hunter's Mark"), aura("Viper Sting", 1) }
+expect(ns.Helper:Compute()["Viper Sting"], "refresh the chosen sting before it runs out")
+HelloHunterCharDB.sting = nil; state.debuffs = { aura("Hunter's Mark"), aura("Serpent Sting") }
 result = ns.Helper:Compute(); expect(result["Aimed Shot"] and result["Aimed Shot"].optimal, "Aimed Shot leads when learned")
 state.known["Aimed Shot"] = nil
 result = ns.Helper:Compute(); expect(result["Arcane Shot"] and result["Arcane Shot"].optimal, "without Aimed Shot, Arcane Shot")

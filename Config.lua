@@ -38,6 +38,7 @@ function Config:CreatePanel()
     help:SetPoint("TOPLEFT", reset, "BOTTOMLEFT", 0, -16); help:SetJustifyH("LEFT")
     help:SetText("Talent spells join the combat panel as you learn them.\n" ..
         "Aspects, pet care and Eagle Eye stay attached to the cluster's right edge.\n" ..
+        "Right-click the sting button to choose which sting it casts.\n" ..
         "Ctrl casts Rank 1 on supported spells. Use /hhu keys to edit bindings.")
     local function sync()
         bars:SetChecked(HelloHunterCharDB.showBars ~= false)
