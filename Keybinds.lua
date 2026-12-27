@@ -9,7 +9,10 @@ local function defaults()
             "1", "2", "3", "4", "5", "6", "7",
             "SHIFT-1", "SHIFT-2", "SHIFT-3", "SHIFT-4", "SHIFT-5", "SHIFT-6", "SHIFT-7",
         },
-        control = { "ALT-1", "ALT-2", "ALT-3", "ALT-4", "ALT-5", "ALT-6", "ALT-7", "ALT-8" },
+        control = {
+            "ALT-1", "ALT-2", "ALT-3", "ALT-4", "ALT-5", "ALT-6", "ALT-7", "ALT-8", "ALT-9", "ALT-0",
+            "ALT--", "ALT-=",
+        },
         utility = {},
     }
 end
@@ -44,6 +47,19 @@ end
 local function removeKey(bindings, key)
     for _, list in pairs(bindings) do
         for position, candidate in pairs(list) do if candidate == key then list[position] = nil end end
+    end
+end
+
+-- Bindings saved when there were fewer control defaults get the new ones once,
+-- unless the slot or key is already in use or the control bindings were cleared.
+-- The first release had eight.
+local function addNewControlDefaults(bindings, previousCount)
+    if next(bindings.control) == nil then return end
+    local used, control = {}, defaults().control
+    for _, list in pairs(bindings) do for _, key in pairs(list) do used[key] = true end end
+    for position = previousCount + 1, #control do
+        local key = control[position]
+        if not bindings.control[position] and not used[key] then bindings.control[position] = key end
     end
 end
 
@@ -166,7 +182,9 @@ ns:On("ADDON_LOADED", function(name)
         for position in pairs(HelloHunterCharDB.keybinds.action) do
             if type(position) == "number" and position > 14 then HelloHunterCharDB.keybinds.action[position] = nil end
         end
+        addNewControlDefaults(HelloHunterCharDB.keybinds, HelloHunterCharDB.controlKeyCount or 8)
     end
+    HelloHunterCharDB.controlKeyCount = #defaults().control
 end)
 ns:On("PLAYER_REGEN_DISABLED", function()
     if KB.mode then KB:ExitMode(); print("|cffabd473HelloHunter|r keybind mode closed (entered combat).") end

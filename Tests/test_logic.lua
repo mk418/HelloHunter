@@ -249,4 +249,25 @@ expect(ns.Mana:RecordSpell(select(7, GetSpellInfo("Arcane Shot"))), "mana shots 
 expect(not ns.Mana:RecordSpell(select(7, GetSpellInfo("Auto Shot"))), "Auto Shot costs no mana")
 state.now = 302; expect(ns.Mana:RuleRemaining() == 3, "five-second rule countdown should track mana spend")
 
+-- Default bindings
+ns.ADDON_NAME = "HelloHunter"
+assert(loadfile("Keybinds.lua"))("HelloHunter", ns)
+local function loadBindings(saved)
+    HelloHunterCharDB = saved; fire("ADDON_LOADED", "HelloHunter"); return HelloHunterCharDB.keybinds
+end
+local function oldControls() return { "ALT-1", "ALT-2", "ALT-3", "ALT-4", "ALT-5", "ALT-6", "ALT-7", "ALT-8" } end
+local keys = loadBindings({})
+expect(keys.control[9] == "ALT-9" and keys.control[10] == "ALT-0", "new characters bind Alt-9 and Alt-0")
+expect(#keys.control == #ns.Abilities.control + 1, "every control spell and the racial has a default key")
+keys = loadBindings({ keybinds = { control = oldControls() } })
+expect(keys.control[9] == "ALT-9" and keys.control[10] == "ALT-0", "saved bindings gain the new defaults")
+expect(keys.control[11] == "ALT--" and keys.control[12] == "ALT-=", "saved bindings gain the last two defaults")
+keys.control[9] = nil; keys = loadBindings(HelloHunterCharDB)
+expect(keys.control[9] == nil, "a binding cleared after the upgrade stays cleared")
+local custom = oldControls(); custom[10] = "F"
+keys = loadBindings({ keybinds = { control = custom, utility = { "ALT-9" } } })
+expect(keys.control[9] == nil and keys.control[10] == "F", "the upgrade keeps custom bindings")
+keys = loadBindings({ keybinds = { action = {}, control = {}, utility = {} } })
+expect(next(keys.control) == nil, "cleared bindings stay cleared")
+
 print("HelloHunter logic tests passed")
